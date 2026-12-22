@@ -15,6 +15,7 @@ from tf_transformations import euler_from_quaternion
 from control.matlab import dare
 
 from carla_control.command_interface import parse_command
+from carla_control.feedforward import feedforward_steer
 
 
 def wrap_angle(a):
@@ -93,6 +94,10 @@ class RoarLQRController(Node):
         # ==================================================
         self.Q = np.diag([15.0, 0.0, 280.0, 0])
         self.R = np.array([[1e2]])
+
+        # Share of the feedforward angle added to the steer command, tuned by hand.
+        # 0.272 gives the same command at 8 m/s as the runs in results/.
+        self.ff_gain = 0.272
 
         self.K = None
         self.last_speed = None
@@ -389,8 +394,9 @@ class RoarLQRController(Node):
         kappa = -kappa_geom   # <<< CARLA correction
 
         if self.vx >= self.v_min_lqr:
-            denom = 1.0 - (self.m * self.vx**2) / (2.0 * self.Cf * (self.lf + self.lr))
-            delta_ff = (self.lf + self.lr) * kappa / denom
+            delta_ff = feedforward_steer(
+                self.vx, kappa, self.m, self.lf, self.lr, self.Cf, self.Cr
+            )
         else:
             delta_ff = 0.0
 
@@ -403,7 +409,7 @@ class RoarLQRController(Node):
                                 [epsi],
                                 [self.r]])
             delta_fb = -float(self.K @ x_state)
-            steer = (delta_ff*0.2 - delta_fb)
+            steer = (delta_ff*self.ff_gain - delta_fb)
             steer = np.clip(steer, -1.0, 1.0)
 
         throttle = 0.6 if self.vx < 0.3 else np.clip(0.4 * (self.v_ref - self.vx), 0.0, 0.8)

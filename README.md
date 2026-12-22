@@ -112,7 +112,7 @@ Curvature is later reused for **feedforward steering** in the LQR controller.
   - Heading error
   - Yaw rate
 - Control structure:
-  - **Feedforward**: curvature-based steady-state steering
+  - **Feedforward**: curvature-based steady-state steering, `(L + K_us * v^2) * kappa`
   - **Feedback**: LQR stabilization and damping
 - Gains are recomputed when vehicle speed changes significantly
 - Low-speed gating is applied to avoid singularities
@@ -232,7 +232,8 @@ ros2 topic pub --once /stanley_controller/command std_msgs/msg/String "{data: 's
 | Stanley | 0.161 m | 0.062 m |
 | LQR (dynamic bicycle + feedforward) | 0.044 m | 0.012 m |
 
-First 10 m excluded (LQR is gated off below 3 m/s, so it does not steer during the
+These runs were made before the feedforward formula was corrected. The old one broke down near
+16 m/s; at 8 m/s the feedforward command is the same. First 10 m excluded (LQR is gated off below 3 m/s, so it does not steer during the
 pull-away). Data: [`results/stanley-vs-lqr.csv`](results/stanley-vs-lqr.csv)
 (628 rows, 0.5 m bins over 314 m; columns `s_m, speed_stanley_mps, cte_stanley_m, cte_lqr_m,
 heading_err_*, steer_*`). Runs are aligned on distance along the route, since the controllers tick at different rates.
